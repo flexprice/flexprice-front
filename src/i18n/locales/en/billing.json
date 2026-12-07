@@ -771,6 +771,8 @@
 		"pageTitle": "Create One-off Invoice",
 		"issueDate": "Issue Date",
 		"issueDatePlaceholder": "Select issue date",
+		"dueDate": "Due Date",
+		"dueDatePlaceholder": "Select due date (optional)",
 		"currency": "Currency",
 		"couponDiscount": "Coupon Discount",
 		"invoiceDetails": "Invoice Details",
