@@ -756,6 +756,8 @@
 		"pageTitle": "إنشاء فاتورة لمرة واحدة",
 		"issueDate": "تاريخ الإصدار",
 		"issueDatePlaceholder": "اختر تاريخ الإصدار",
+		"dueDate": "تاريخ الاستحقاق",
+		"dueDatePlaceholder": "اختر تاريخ الاستحقاق (اختياري)",
 		"currency": "العملة",
 		"couponDiscount": "خصم الكوبون",
 		"invoiceDetails": "تفاصيل الفاتورة",

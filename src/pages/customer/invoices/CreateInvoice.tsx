@@ -56,6 +56,7 @@ const CreateInvoicePage: FC = () => {
 	const [taxOverrides, setTaxOverrides] = useState<TaxRateOverride[]>([]);
 
 	const [issueDate, setIssueDate] = useState<Date | undefined>(new Date());
+	const [dueDate, setDueDate] = useState<Date | undefined>();
 	// Calculate period start as today at midnight UTC
 	const today = new Date();
 	today.setUTCHours(0, 0, 0, 0);
@@ -157,6 +158,7 @@ const CreateInvoicePage: FC = () => {
 				amount_due: finalTotal,
 				period_start: today.toISOString(),
 				issue_date: resolvedIssueDate.toISOString(),
+				...(dueDate ? { due_date: dueDate.toISOString() } : {}),
 				line_items: invoiceLineItems,
 				total: finalTotal,
 				subtotal: calculateSubtotal(),
@@ -220,20 +222,20 @@ const CreateInvoicePage: FC = () => {
 					<div className='p-4'>
 						<FormHeader title={t('createInvoice.invoiceDetails')} variant='sub-header' titleClassName='font-semibold' />
 						<Spacer className='!my-6' />
-						<div className='w-full grid grid-cols-3 gap-4'>
-							<p className='text-content-zinc-muted text-sm'>{t('createInvoice.issueDate')}</p>
-							<p></p>
-							<p className='text-content-zinc-muted text-sm'>{t('createInvoice.currency')}</p>
-						</div>
-						<div className='w-full grid grid-cols-3 gap-4'>
+						<div className='w-full grid grid-cols-1 sm:grid-cols-3 gap-4'>
 							<DateTimePicker
 								title={t('createInvoice.issueDate')}
 								date={issueDate}
 								setDate={setIssueDate}
 								placeholder={t('createInvoice.issueDatePlaceholder')}
 							/>
-							<p></p>
-							<Select value={currency} options={currencyOptions} onChange={setCurrency} />
+							<DateTimePicker
+								title={t('createInvoice.dueDate')}
+								date={dueDate}
+								setDate={setDueDate}
+								placeholder={t('createInvoice.dueDatePlaceholder')}
+							/>
+							<Select label={t('createInvoice.currency')} value={currency} options={currencyOptions} onChange={setCurrency} />
 						</div>
 					</div>
 
