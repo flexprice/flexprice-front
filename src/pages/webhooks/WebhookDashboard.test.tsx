@@ -23,7 +23,11 @@ vi.mock('@/config/config', async (importOriginal) => {
 });
 
 vi.mock('svix-react', () => ({
-	SvixProvider: ({ children }: { children: React.ReactNode }) => <div data-testid='svix-provider'>{children}</div>,
+	SvixProvider: ({ children, options }: { children: React.ReactNode; options?: { serverUrl?: string } }) => (
+		<div data-testid='svix-provider' data-server-url={options?.serverUrl}>
+			{children}
+		</div>
+	),
 	AppPortal: ({ url }: { url: string }) => <div data-testid='svix-hosted-portal' data-url={url} />,
 	useEndpoints: () => ({
 		data: [],
@@ -141,6 +145,29 @@ describe('WebhookDashboard', () => {
 		render(<WebhookDashboard />);
 		expect(screen.getByTestId('webhooks-portal')).toBeInTheDocument();
 		expect(screen.queryByTestId('svix-hosted-portal')).not.toBeInTheDocument();
+	});
+
+	it('uses regional API discovery when configured with the Svix portal proxy URL', () => {
+		mockConfig.webhooks = { provider: 'custom', svixUrl: 'https://app.svix.com/api/us' };
+		mockData.mockReturnValue({
+			data: { svix_enabled: true, token: 'sk_app_example.us', app_id: 'tenant_env' },
+			isLoading: false,
+			isError: false,
+		});
+		render(<WebhookDashboard />);
+		expect(screen.getByTestId('webhooks-portal')).toBeInTheDocument();
+		expect(screen.getByTestId('svix-provider')).not.toHaveAttribute('data-server-url');
+	});
+
+	it('keeps the explicit self-hosted Svix API address', () => {
+		mockConfig.webhooks = { provider: 'custom', svixUrl: 'https://hooks.example.com/svix/' };
+		mockData.mockReturnValue({
+			data: { svix_enabled: true, token: 'example', app_id: 'tenant_env' },
+			isLoading: false,
+			isError: false,
+		});
+		render(<WebhookDashboard />);
+		expect(screen.getByTestId('svix-provider')).toHaveAttribute('data-server-url', 'https://hooks.example.com/svix');
 	});
 
 	it('renders fallback when svix disabled', () => {

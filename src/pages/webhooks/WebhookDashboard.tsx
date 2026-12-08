@@ -7,7 +7,7 @@ import { AppPortal as SvixHostedPortal, SvixProvider } from 'svix-react';
 import 'svix-react/style.css';
 import { EmptyPage, WebhooksPortal } from '@/components/organisms';
 import useEnvironment from '@/hooks/useEnvironment';
-import { config, WEBHOOK_PROVIDER } from '@/config/config';
+import { config, WEBHOOK_PROVIDER, resolveWebhookServerUrl } from '@/config/config';
 import { PREFETCH_REGISTRY, PrefetchQueryKey } from '@/config/prefetch';
 import { useTranslation } from 'react-i18next';
 
@@ -75,7 +75,7 @@ const WebhookDashboard = () => {
 	const isCustomProvider = config.webhooks.provider === WEBHOOK_PROVIDER.Custom;
 	// svix-react/svix only fall back to the token's regional API when serverUrl is undefined —
 	// an empty string is treated as a literal (relative) base URL and breaks region auto-detection.
-	const serverUrl = config.webhooks.svixUrl || undefined;
+	const serverUrl = resolveWebhookServerUrl(config.webhooks.svixUrl);
 
 	if (isCustomProvider && data?.token && data?.app_id) {
 		return (
