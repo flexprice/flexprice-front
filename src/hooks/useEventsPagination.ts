@@ -19,6 +19,19 @@ export const EVENTS_PAGE_SIZE = 20;
 const RATE_LIMIT_BASE_DELAY_MS = 2_000;
 const RATE_LIMIT_MAX_DELAY_MS = 30_000;
 
+/** Where the next page starts: a keyset cursor, or a row offset. */
+type EventsPageCursor = { iter_last_key: string } | { offset: number };
+
+/**
+ * Whether the backend's keyset cursor can page this order.
+ *
+ * The cursor always filters `(timestamp, id) < last`, which is only correct when rows come back
+ * newest first. For any other order a cursored page 2 would skip or repeat rows, so those orders
+ * page by offset instead.
+ */
+export const supportsKeysetPagination = (params: Partial<GetEventsPayload>): boolean =>
+	(params.sort ?? 'timestamp') === 'timestamp' && (params.order ?? 'desc') === 'desc';
+
 export interface UseEventsPaginationOptions {
 	/** Query params for every page — filters, and `external_customer_id` where the view is scoped to one customer. */
 	params: Partial<GetEventsPayload>;
@@ -70,7 +83,7 @@ export const useEventsPagination = ({ params, enabled = true }: UseEventsPaginat
 	// render that created it, so a state read there can still be `false` for a request that has
 	// already started and would let a duplicate through.
 	const inFlightRef = useRef(false);
-	const iterLastKeyRef = useRef<string | undefined>(undefined);
+	const cursorRef = useRef<EventsPageCursor | undefined>(undefined);
 	const hasMoreRef = useRef(true);
 	const pausedRef = useRef(false);
 	const consecutive429Ref = useRef(0);
@@ -93,20 +106,21 @@ export const useEventsPagination = ({ params, enabled = true }: UseEventsPaginat
 	}, []);
 
 	const fetchPage = useCallback(
-		async (iterLastKey?: string) => {
+		async (cursor?: EventsPageCursor) => {
 			if (inFlightRef.current) return;
 			// Only continuations respect `hasMore`; a first page is always allowed, which is what
 			// lets a refresh re-fetch a list that had already been paginated to the end.
-			if (iterLastKey && !hasMoreRef.current) return;
+			if (cursor && !hasMoreRef.current) return;
 
 			inFlightRef.current = true;
 			const requestId = ++requestIdRef.current;
 			setLoading(true);
 			try {
+				const params = paramsRef.current;
 				const response = await EventsApi.getRawEvents({
-					iter_last_key: iterLastKey,
 					page_size: EVENTS_PAGE_SIZE,
-					...paramsRef.current,
+					...params,
+					...cursor,
 				});
 
 				// A newer request has superseded this one; its result is the current truth.
@@ -118,8 +132,13 @@ export const useEventsPagination = ({ params, enabled = true }: UseEventsPaginat
 				setError(null);
 
 				if (response.events) {
-					setEvents((prev) => (iterLastKey ? [...prev, ...response.events] : response.events));
-					iterLastKeyRef.current = response.iter_last_key;
+					setEvents((prev) => (cursor ? [...prev, ...response.events] : response.events));
+					if (supportsKeysetPagination(params)) {
+						cursorRef.current = response.iter_last_key ? { iter_last_key: response.iter_last_key } : undefined;
+					} else {
+						const loaded = (cursor && 'offset' in cursor ? cursor.offset : 0) + response.events.length;
+						cursorRef.current = { offset: response.offset ?? loaded };
+					}
 					hasMoreRef.current = !!response.has_more;
 					setHasMore(!!response.has_more);
 				}
@@ -144,7 +163,7 @@ export const useEventsPagination = ({ params, enabled = true }: UseEventsPaginat
 						retryTimerRef.current = null;
 						pausedRef.current = false;
 						connectObserverRef.current?.();
-						void fetchPage(iterLastKeyRef.current);
+						void fetchPage(cursorRef.current);
 					}, delay);
 				} else {
 					setIsRateLimited(false);
@@ -167,7 +186,7 @@ export const useEventsPagination = ({ params, enabled = true }: UseEventsPaginat
 			// Every guard is a ref: the observer callback closes over the render that built it, so
 			// a state read here can be stale by the time it fires.
 			if (pausedRef.current || inFlightRef.current || !hasMoreRef.current) return;
-			void fetchPage(iterLastKeyRef.current);
+			void fetchPage(cursorRef.current);
 		});
 		observer.current.observe(node);
 	}, [fetchPage]);
@@ -191,7 +210,7 @@ export const useEventsPagination = ({ params, enabled = true }: UseEventsPaginat
 			inFlightRef.current = false;
 			pausedRef.current = false;
 			consecutive429Ref.current = 0;
-			iterLastKeyRef.current = undefined;
+			cursorRef.current = undefined;
 			hasMoreRef.current = true;
 			setHasMore(true);
 			setError(null);
@@ -214,7 +233,7 @@ export const useEventsPagination = ({ params, enabled = true }: UseEventsPaginat
 		setError(null);
 		setIsRateLimited(false);
 		connectObserver();
-		void fetchPage(iterLastKeyRef.current);
+		void fetchPage(cursorRef.current);
 	}, [clearRetryTimer, connectObserver, fetchPage]);
 
 	// Re-fetch from the top whenever the filters (or the scoped customer) change.

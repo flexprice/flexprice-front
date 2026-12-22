@@ -22,6 +22,7 @@ import { TypedBackendFilter } from '@/types/formatters/QueryBuilder';
 import { GetEventsPayload } from '@/types/dto/Events';
 import EmptyState from '@/components/customer-portal/EmptyState';
 import { useTranslation } from 'react-i18next';
+import { toEventSortParams } from '@/utils/events/eventSort';
 
 // Helper function to convert sanitized filters to Events API parameters
 const convertFiltersToEventParams = (filters: TypedBackendFilter[]): Partial<GetEventsPayload> => {
@@ -69,14 +70,14 @@ const CustomerUsageEventsTab = () => {
 	const sortingOptions: SortOption[] = useMemo(
 		() => [
 			{
-				field: 'created_at',
-				label: tDev('events.queryBuilder.sort.createdAt'),
+				field: 'timestamp',
+				label: tDev('events.queryBuilder.sort.timestamp'),
 				direction: SortDirection.DESC,
 			},
 			{
-				field: 'updated_at',
-				label: tDev('events.queryBuilder.sort.updatedAt'),
-				direction: SortDirection.DESC,
+				field: 'event_name',
+				label: tDev('events.queryBuilder.sort.eventName'),
+				direction: SortDirection.ASC,
 			},
 		],
 		[tDev],
@@ -165,8 +166,8 @@ const CustomerUsageEventsTab = () => {
 	const initialSorts: SortOption[] = useMemo(
 		() => [
 			{
-				field: 'updated_at',
-				label: tDev('events.queryBuilder.sort.updatedAt'),
+				field: 'timestamp',
+				label: tDev('events.queryBuilder.sort.timestamp'),
 				direction: SortDirection.DESC,
 			},
 		],
@@ -184,9 +185,10 @@ const CustomerUsageEventsTab = () => {
 		const paramsFromFilters = convertFiltersToEventParams(sanitizedFilters);
 		return {
 			...paramsFromFilters,
+			...toEventSortParams(sanitizedSorts),
 			external_customer_id: customer?.external_id,
 		};
-	}, [sanitizedFilters, customer?.external_id]);
+	}, [sanitizedFilters, sanitizedSorts, customer?.external_id]);
 
 	// external_id is a hard precondition: every page is scoped to this customer, so there is
 	// nothing meaningful to request until it has loaded.

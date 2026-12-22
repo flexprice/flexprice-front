@@ -82,6 +82,55 @@ describe('useEventsPagination', () => {
 		expect(mockGetRawEvents).toHaveBeenCalledWith(expect.objectContaining({ external_customer_id: 'acme' }));
 	});
 
+	it('pages newest-first timestamp order with the keyset cursor', async () => {
+		mockGetRawEvents.mockResolvedValueOnce(page(20)).mockResolvedValueOnce(page(20, false));
+		const params = { sort: 'timestamp' as const, order: 'desc' as const };
+		const { result } = renderHook(() => useEventsPagination({ params }));
+		await waitFor(() => expect(mockGetRawEvents).toHaveBeenCalledTimes(1));
+		attachSentinel(result);
+
+		await act(async () => triggerIntersection?.());
+		expect(mockGetRawEvents).toHaveBeenLastCalledWith(
+			expect.objectContaining({ iter_last_key: 'key_next', sort: 'timestamp', order: 'desc' }),
+		);
+		expect(mockGetRawEvents.mock.lastCall?.[0]).not.toHaveProperty('offset');
+	});
+
+	it('pages any other order by offset, since the keyset cursor only walks timestamp desc', async () => {
+		// The response still carries iter_last_key; following it would return the wrong rows.
+		mockGetRawEvents
+			.mockResolvedValueOnce({ ...page(20), offset: 20 })
+			.mockResolvedValueOnce({ ...page(20), offset: 40 })
+			.mockResolvedValueOnce(page(5, false));
+		const params = { sort: 'event_name' as const, order: 'asc' as const };
+		const { result } = renderHook(() => useEventsPagination({ params }));
+		await waitFor(() => expect(mockGetRawEvents).toHaveBeenCalledTimes(1));
+		expect(mockGetRawEvents.mock.calls[0][0]).not.toHaveProperty('offset');
+		attachSentinel(result);
+
+		await act(async () => triggerIntersection?.());
+		await act(async () => triggerIntersection?.());
+		expect(mockGetRawEvents.mock.calls[1][0]).toEqual(expect.objectContaining({ offset: 20, sort: 'event_name', order: 'asc' }));
+		expect(mockGetRawEvents.mock.calls[1][0]).not.toHaveProperty('iter_last_key');
+		expect(mockGetRawEvents.mock.calls[2][0]).toEqual(expect.objectContaining({ offset: 40 }));
+		expect(result.current.events).toHaveLength(45);
+	});
+
+	it('restarts from the first page when the sort changes', async () => {
+		mockGetRawEvents.mockResolvedValue(page(20));
+		const { rerender } = renderHook(({ order }) => useEventsPagination({ params: { sort: 'timestamp', order } }), {
+			initialProps: { order: 'desc' as 'asc' | 'desc' },
+		});
+		await waitFor(() => expect(mockGetRawEvents).toHaveBeenCalledTimes(1));
+
+		rerender({ order: 'asc' });
+		await waitFor(() => expect(mockGetRawEvents).toHaveBeenCalledTimes(2));
+		const call = mockGetRawEvents.mock.calls[1][0];
+		expect(call).toEqual(expect.objectContaining({ sort: 'timestamp', order: 'asc' }));
+		expect(call).not.toHaveProperty('offset');
+		expect(call).not.toHaveProperty('iter_last_key');
+	});
+
 	it('collapses a burst of sentinel hits into one in-flight request', async () => {
 		let release: (v: unknown) => void = () => {};
 		mockGetRawEvents.mockResolvedValueOnce(page(20)).mockImplementationOnce(() => new Promise((r) => (release = r)));
