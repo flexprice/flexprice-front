@@ -291,6 +291,22 @@ export function resolveWebhookProvider(providerRaw?: string, svixUrl?: string): 
 	return WEBHOOK_PROVIDER.Svix;
 }
 
+/**
+ * Svix app-portal URLs are browser pages, not API servers. Let the SDK use
+ * the token's region when a hosted portal URL was supplied as VITE_SVIX_URL.
+ * Self-hosted API URLs keep their path prefixes.
+ */
+export function resolveWebhookServerUrl(value?: string): string | undefined {
+	const serverUrl = value?.trim();
+	if (!serverUrl) return undefined;
+	try {
+		if (new URL(serverUrl).hostname.toLowerCase() === 'app.svix.com') return undefined;
+	} catch {
+		// Leave invalid configuration to the client's normal error handling.
+	}
+	return serverUrl.replace(/\/+$/, '');
+}
+
 function parseAppEnv(): APP_ENV {
 	const raw = import.meta.env.VITE_APP_ENV ?? import.meta.env.VITE_APP_ENVIRONMENT ?? import.meta.env.VITE_ENVIRONMENT;
 	if (!raw) return APP_ENV.Local;
