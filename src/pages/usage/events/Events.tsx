@@ -12,6 +12,7 @@ import useEventsPagination from '@/hooks/useEventsPagination';
 import { TypedBackendFilter } from '@/types/formatters/QueryBuilder';
 import { GetEventsPayload } from '@/types/dto/Events';
 import { useTranslation } from 'react-i18next';
+import { toEventSortParams } from '@/utils/events/eventSort';
 
 // Helper function to convert sanitized filters to Events API parameters
 const convertFiltersToEventParams = (filters: TypedBackendFilter[]): Partial<GetEventsPayload> => {
@@ -86,14 +87,14 @@ const EventsPage: React.FC = () => {
 	const sortingOptions: SortOption[] = useMemo(
 		() => [
 			{
-				field: 'created_at',
-				label: t('events.queryBuilder.sort.createdAt'),
+				field: 'timestamp',
+				label: t('events.queryBuilder.sort.timestamp'),
 				direction: SortDirection.DESC,
 			},
 			{
-				field: 'updated_at',
-				label: t('events.queryBuilder.sort.updatedAt'),
-				direction: SortDirection.DESC,
+				field: 'event_name',
+				label: t('events.queryBuilder.sort.eventName'),
+				direction: SortDirection.ASC,
 			},
 		],
 		[t],
@@ -162,8 +163,8 @@ const EventsPage: React.FC = () => {
 	const initialSorts: SortOption[] = useMemo(
 		() => [
 			{
-				field: 'updated_at',
-				label: t('events.queryBuilder.sort.updatedAt'),
+				field: 'timestamp',
+				label: t('events.queryBuilder.sort.timestamp'),
 				direction: SortDirection.DESC,
 			},
 		],
@@ -178,11 +179,11 @@ const EventsPage: React.FC = () => {
 
 	// Convert sanitized filters to API parameters - only include parameters that are actually specified
 	const apiParams = useMemo(() => {
-		const params = convertFiltersToEventParams(sanitizedFilters);
+		const params = { ...convertFiltersToEventParams(sanitizedFilters), ...toEventSortParams(sanitizedSorts) };
 		const propertyFiltersStr = buildPropertyFiltersString(propertyFilters);
 		if (propertyFiltersStr) params.property_filters = propertyFiltersStr;
 		return params;
-	}, [sanitizedFilters, propertyFilters]);
+	}, [sanitizedFilters, sanitizedSorts, propertyFilters]);
 
 	const { events, loading, hasMore, error, isRateLimited, sentinelRef, refresh, retry } = useEventsPagination({ params: apiParams });
 

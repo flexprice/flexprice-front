@@ -245,8 +245,8 @@
 				"endTime": "وقت النهاية"
 			},
 			"sort": {
-				"createdAt": "تاريخ الإنشاء",
-				"updatedAt": "تاريخ التحديث"
+				"timestamp": "الطابع الزمني",
+				"eventName": "اسم الحدث"
 			}
 		},
 		"debugger": {

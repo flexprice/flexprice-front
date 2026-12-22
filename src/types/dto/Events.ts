@@ -139,7 +139,16 @@ export interface GetEventsPayload {
 	source?: string;
 	/** Semicolon-separated key:value list for GET, e.g. "gpu_type:nvidia-h100;gpu_mins:1;" */
 	property_filters?: string;
+	/** Offset pagination; used instead of iter_last_key for any order other than timestamp desc. */
+	offset?: number;
+	sort?: EventSortField;
+	order?: EventSortOrder;
 }
+
+/** Sort fields GET /events accepts (case sensitive). The backend defaults to timestamp. */
+export type EventSortField = 'timestamp' | 'event_name';
+/** Sort orders GET /events accepts (case sensitive). The backend defaults to desc. */
+export type EventSortOrder = 'asc' | 'desc';
 
 // Request for POST /events/query
 export interface GetEventsRequest {
